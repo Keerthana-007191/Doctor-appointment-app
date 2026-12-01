@@ -3,7 +3,12 @@ name: Build Android APK
 on:
   push:
     branches: [main, master]
+    paths-ignore:
+      - "app-release.apk"
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -20,11 +25,9 @@ jobs:
         with:
           channel: stable
 
-      # Generates the android/ folder so Flutter is not needed locally
       - name: Create Android scaffolding
         run: flutter create . --platforms=android --project-name doctor_appointment
 
-      # Release builds need INTERNET permission to reach Supabase
       - name: Add INTERNET permission
         run: |
           sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <application|' android/app/src/main/AndroidManifest.xml
@@ -36,3 +39,12 @@ jobs:
         with:
           name: doctor-appointment-apk
           path: build/app/outputs/flutter-apk/app-release.apk
+
+      - name: Commit APK to repo root
+        run: |
+          cp build/app/outputs/flutter-apk/app-release.apk app-release.apk
+          git config user.name "github-actions"
+          git config user.email "github-actions@github.com"
+          git add -f app-release.apk
+          git commit -m "Add built app-release.apk [skip ci]" || echo "No changes"
+          git push
